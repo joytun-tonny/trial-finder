@@ -1,6 +1,6 @@
 """Download everything the replay needs from PubMed. Takes 45-90 minutes, because PubMed allows three requests a second.
 Safe to stop and restart. Usage: python download.py CACHE_DIR [NUMBER_OF_UPDATES]"""
-import csv, json, os, sys, threading, time, urllib.error, urllib.parse, urllib.request
+import csv, http.client, json, os, sys, threading, time, urllib.parse, urllib.request
 import datetime as dt
 import xml.etree.ElementTree as ET
 from collections import Counter
@@ -21,7 +21,7 @@ def pubmed(path, params, ok):
         try:
             with urllib.request.urlopen(API + path, data, timeout=120) as r: body = r.read().decode("utf-8")
             if ok in body: return body
-        except (urllib.error.URLError, TimeoutError, ConnectionError, OSError):
+        except (OSError, http.client.HTTPException, UnicodeDecodeError):   # refused, timed out or cut short: try again
             pass
         time.sleep(2 * (attempt + 1))
     raise RuntimeError("PubMed kept failing on " + path)
@@ -84,9 +84,15 @@ if __name__ == "__main__":
     os.makedirs(CACHE + "/searches", exist_ok=True)
     fetch([p[k] for p in pairs for k in ("old_pmid", "new_pmid")], "reviews"); reviews = records("reviews")
     fetch([i for p in pairs for i in set(reviews[p["new_pmid"]]["refs"]) - set(reviews[p["old_pmid"]]["refs"])], "new_references")
-    with ThreadPoolExecutor(3) as e:
-        for n, _ in enumerate(e.map(lambda p: search(p, reviews), pairs), 1):
-            if n % 25 == 0: print("searched", n, "of", len(pairs), flush=True)
+    def attempt(p):
+        try: search(p, reviews); return True
+        except (RuntimeError, ValueError, ET.ParseError) as e: print("will retry", p["old_version"], e, flush=True); return False
+    left = pairs
+    for _ in range(3):
+        with ThreadPoolExecutor(3) as e: done = list(e.map(attempt, left))
+        left = [p for p, ok in zip(left, done) if not ok]; print("searched", len(pairs) - len(left), "of", len(pairs), flush=True)
+        if not left: break
+    else: sys.exit("Some searches kept failing. Run this again later; it carries on where it stopped.")
     ids = set()
     for p in pairs:
         with open(f"{CACHE}/searches/{p['old_version']}_{p['new_version']}.json") as f: s = json.load(f)
