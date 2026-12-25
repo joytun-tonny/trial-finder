@@ -1,6 +1,8 @@
 """Replay past Cochrane updates: would the app have found the trials the update went on to cite?
-Usage: python evaluate.py CACHE_DIR   (CACHE_DIR = working folder of the evidence-watch scripts)"""
-import glob, json, os, sys
+Compares start dates 0-24 months before the old version was published, then trains the model for the one the app uses.
+Usage: python evaluate.py CACHE_DIR"""
+import datetime as dt, glob, json, os, sys
+from multiprocessing import Pool
 import numpy as np
 from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import GroupKFold
@@ -8,56 +10,79 @@ from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 from core import FEATURES, MAX_LINKED, MAX_TITLE, features, parse
 
+START = 12                      # months before publication; the app's default (MONTHS_BEFORE in docs/app.js)
+OFFSETS, KS = (0, 6, 12, 18, 24), (10, 20, 50, 100)
 W = sys.argv[1]
 HERE = os.path.dirname(os.path.abspath(__file__))
-rd = lambda p: json.load(open(os.path.join(W, p)))
-refs, revs = rd("refs.json")["ref"], rd("rev.json")
-rec, new = {}, {}
-for d, o in (("cand", rec), ("cand2", rec), ("newref", new)):
-    for f in glob.glob(f"{W}/{d}/*.xml"): o.update(parse(open(f, encoding="utf-8").read()))
-D = []
-for f in sorted(os.listdir(W + "/nb")):
-    q, nb = rd("tr/" + f), rd("nb/" + f); a, b = q["a"], q["b"]
-    if not (refs[a] and refs[b]): continue
-    old, inwin = set(refs[a]), lambda r: r["date"] and q["lo"] <= r["date"] <= q["hi"]
-    gold = {i for i in set(refs[b]) - old if i in new and new[i]["trial"] and inwin(new[i])}
-    links = dict(nb["links"]); top = [i for i, _ in nb["links"][:MAX_LINKED]]
-    title = q["ids"][:MAX_TITLE] if q["used"] == "full" else []
-    ids = [i for i in dict.fromkeys(top + title) if i in rec and rec[i]["trial"] and inwin(rec[i]) and i not in old]
-    X = np.array(features(revs[a]["title"], revs[a]["abs"], ids, rec, links, nb["seeds"], set(title))) if ids else np.zeros((0, len(FEATURES)))
-    D.append(dict(g=a.split(".")[0], year=int(q["hi"][:4]), gold=gold, ids=ids, X=X, y=np.array([i in gold for i in ids], int),
-                  allfound=len(gold & (set(links) | set(q["ids"]))), order=title))
-g = np.array([d["g"] for d in D])
-fit = lambda S: make_pipeline(StandardScaler(), LogisticRegression(max_iter=2000)).fit(np.vstack([d["X"] for d in S]), np.concatenate([d["y"] for d in S]))
-for tr, te in GroupKFold(5).split(g, groups=g):
-    m = fit([D[i] for i in tr if len(D[i]["ids"])])
-    for i in te: D[i]["p"] = m.predict_proba(D[i]["X"])[:, 1] if len(D[i]["ids"]) else np.zeros(0)
-late = [d for d in D if d["year"] >= 2021]; lg = {d["g"] for d in late}
-m = fit([d for d in D if d["year"] <= 2020 and d["g"] not in lg and len(d["ids"])])
-for d in late: d["pl"] = m.predict_proba(d["X"])[:, 1] if len(d["ids"]) else np.zeros(0)
-KS = (10, 20, 50, 100)
-def summary(S, key):
-    S = [d for d in S if d["gold"]]; n = sum(len(d["gold"]) for d in S); H = {}
-    for k in KS:
-        H[k] = np.array([d["y"][np.argsort(-key(d), kind="stable")[:k]].sum() if len(d["ids"]) else 0 for d in S])
-    tot, G = np.array([d["y"].sum() for d in S]), np.array([len(d["gold"]) for d in S]); rng = np.random.default_rng(0)
-    bs = [(lambda i: tot[i].sum() / G[i].sum())(rng.integers(0, len(S), len(S))) for _ in range(1000)]
-    b20 = [(lambda i: H[20][i].sum() / G[i].sum())(rng.integers(0, len(S), len(S))) for _ in range(1000)]
-    return dict(updates=len(S), added_trials=n, shown_recall=round(tot.sum() / n, 3), shown_recall_ci=np.percentile(bs, [2.5, 97.5]).round(3).tolist(),
-                recall_at={k: round(H[k].sum() / n, 3) for k in KS}, recall_at_20_ci=np.percentile(b20, [2.5, 97.5]).round(3).tolist(),
-                median_update_recall=round(float(np.median(tot / G)), 3), precision_at_10=round(float(np.mean([h / min(10, max(1, len(d["ids"]))) for h, d in zip(H[10], S)])), 3),
-                at_least_one_in_top_10=round(float((H[10] > 0).mean()), 3), median_list_length=float(np.median([len(d["ids"]) for d in S])))
-sc = {"model (cross-validated)": summary(D, lambda d: d["p"]), "links only": summary(D, lambda d: d["X"][:, 0] if len(d["ids"]) else d["p"]),
-      "text similarity only": summary(D, lambda d: d["X"][:, 4] if len(d["ids"]) else d["p"]),
-      "model (trained to 2020, tested 2021+)": summary(late, lambda d: d["pl"])}
-G = sum(len(d["gold"]) for d in D)
-sc["title search alone"] = dict(shown_recall=round(sum(len(d["gold"] & set(d["order"])) for d in D) / G, 3))
-sc["search ceiling with no display limit"] = round(sum(d["allfound"] for d in D) / G, 3)
-nog = [d for d in D if not d["gold"]]; sc["updates_that_added_no_trials"] = dict(n=len(nog), median_list_length=float(np.median([len(d["ids"]) for d in nog])))
-F = fit([d for d in D if len(d["ids"])]); s, l = F[0], F[1]
-json.dump(dict(features=FEATURES, mean=s.mean_.tolist(), scale=s.scale_.tolist(), coef=l.coef_[0].tolist(), intercept=float(l.intercept_[0])), open(HERE + "/model.json", "w"), indent=1)
-json.dump(sc, open(HERE + "/results.json", "w"), indent=1)
-P, Y = np.concatenate([d["p"] for d in D]), np.concatenate([d["y"] for d in D])
-print(json.dumps(sc, indent=1)); print(dict(zip(FEATURES, l.coef_[0].round(2))))
-for a, b in ((0, .05), (.05, .15), (.15, .3), (.3, .5), (.5, 1.01)):
-    k = (P >= a) & (P < b); print(f"score {a}-{b}: n={k.sum()} actually added {Y[k].mean():.2f}")
+
+
+def rd(p):
+    with open(os.path.join(W, p), encoding="utf-8") as f: return json.load(f)
+
+
+def load():
+    global refs, revs, rec, new
+    refs, revs, rec, new = rd("refs.json")["ref"], rd("rev.json"), {}, {}
+    for d, o in (("cand", rec), ("cand2", rec), ("cand3", rec), ("newref", new)):
+        for f in glob.glob(f"{W}/{d}/*.xml"): o.update(parse(open(f, encoding="utf-8").read()))
+
+
+def months_before(day, n):
+    y, m = divmod(int(day[:4]) * 12 + int(day[5:7]) - 1 - n, 12)
+    return str(dt.date(y, m + 1, min(int(day[8:]), 28)))
+
+
+def replay(f):
+    q = rd("nb24/" + f); a, b = q["a"], q["b"]; old = set(refs[a]); out = {}
+    gold = {i for i in set(refs[b]) - old if i in new and new[i]["trial"] and new[i]["date"]}
+    for n in OFFSETS:
+        lo = months_before(q["pub"], n); ok = lambda r: lo <= r["date"] <= q["hi"]
+        links = {i: k for i, k in q["links"] if i in rec and ok(rec[i])}
+        title = [i for i in q["title"] if i in rec and ok(rec[i])][:MAX_TITLE]
+        ids = [i for i in dict.fromkeys(list(links)[:MAX_LINKED] + title) if rec[i]["trial"] and i not in old]
+        X = np.array(features(revs[a]["title"], revs[a]["abs"], ids, rec, links, q["seeds"], set(title))) if ids else np.zeros((0, len(FEATURES)))
+        out[n] = dict(g=a.split(".")[0], year=int(q["hi"][:4]), y=np.array([i in gold for i in ids], int), X=X, dates=[rec[i]["date"] for i in ids],
+                      pub=q["pub"], n_window=sum(ok(new[i]) for i in gold), n_pub=sum(q["pub"] <= new[i]["date"] <= q["hi"] for i in gold),
+                      n_all=sum(months_before(q["pub"], 24) <= new[i]["date"] <= q["hi"] for i in gold))
+    return out
+
+
+def fit(S):
+    S = [d for d in S if len(d["y"])]
+    return make_pipeline(StandardScaler(), LogisticRegression(max_iter=2000)).fit(np.vstack([d["X"] for d in S]), np.concatenate([d["y"] for d in S]))
+
+
+def prob(m, d): return m.predict_proba(d["X"])[:, 1] if len(d["y"]) else np.zeros(0)
+
+
+def summary(D, P, base="n_window"):
+    S = [(d, p) for d, p in zip(D, P) if d[base]]; G = np.array([d[base] for d, _ in S]); tot = np.array([d["y"].sum() for d, _ in S])
+    H = {k: np.array([d["y"][np.argsort(-p, kind="stable")[:k]].sum() if len(p) else 0 for d, p in S]) for k in KS}; rng = np.random.default_rng(0)
+    B = [rng.integers(0, len(S), len(S)) for _ in range(1000)]; ci = lambda h: np.percentile([h[i].sum() / G[i].sum() for i in B], [2.5, 97.5]).round(3).tolist()
+    return dict(updates=len(S), added_trials=int(G.sum()), listed=round(tot.sum() / G.sum(), 3), listed_ci=ci(tot), top_k={k: round(H[k].sum() / G.sum(), 3) for k in KS},
+                top_20_ci=ci(H[20]), any_in_top_10=round(float((H[10] > 0).mean()), 3), median_list=float(np.median([len(p) for _, p in S])))
+
+
+if __name__ == "__main__":
+    load(); files = sorted(os.listdir(W + "/nb24"))
+    with Pool() as pool: R = pool.map(replay, files, chunksize=8)
+    g = np.array([r[0]["g"] for r in R]); res = {"updates_replayed": len(R), "start_dates": {}}
+    for n in OFFSETS:
+        D = [r[n] for r in R]; P = [None] * len(D)
+        for tr, te in GroupKFold(5).split(g, groups=g):
+            m = fit([D[i] for i in tr])
+            for i in te: P[i] = prob(m, D[i])
+        res["start_dates"][n] = dict(own_window=summary(D, P), of_all_trials_since_24_months_before=summary(D, P, "n_all"))
+        if n != START: continue
+        res["app"] = summary(D, P); res["links only"] = summary(D, [d["X"][:, 0] for d in D]); res["text similarity only"] = summary(D, [d["X"][:, 4] for d in D])
+        late = [d for d in D if d["year"] >= 2021]; lg = {d["g"] for d in late}
+        m = fit([d for d in D if d["year"] <= 2020 and d["g"] not in lg]); res["trained to 2020, tested 2021+"] = summary(late, [prob(m, d) for d in late])
+        p, y = np.concatenate(P), np.concatenate([d["y"] for d in D])
+        res["bands"] = {f"{a}-{b}": dict(n=int(((p >= a) & (p < b)).sum()), cited=round(float(y[(p >= a) & (p < b)].mean()), 3)) for a, b in ((0, .05), (.05, .3), (.3, 1.01))}
+        s, l = fit(D)
+        json.dump(dict(features=FEATURES, mean=s.mean_.tolist(), scale=s.scale_.tolist(), coef=l.coef_[0].tolist(), intercept=float(l.intercept_[0])), open(HERE + "/model.json", "w"), indent=1)
+    json.dump(res, open(HERE + "/results.json", "w"), indent=1)
+    for n, s in res["start_dates"].items():
+        a, w = s["of_all_trials_since_24_months_before"], s["own_window"]
+        print(f"start {n:2} months before: finds {a['listed']:.3f} of all {a['added_trials']} | in its own window {w['listed']:.3f} of {w['added_trials']} | top 20 {a['top_k'][20]:.3f} of all | median list {w['median_list']:.0f}")
+    for k in ("app", "links only", "text similarity only", "trained to 2020, tested 2021+", "bands"): print(k, json.dumps(res[k]))

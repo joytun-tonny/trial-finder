@@ -8,8 +8,10 @@ const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
 const BANDS = [
   { min: 0.3, name: "Strong matches", note: "In testing, about 4 in 10 of these were cited by the real update." },
   { min: 0.05, name: "Possible matches", note: "About 1 in 7 were." },
-  { min: 0, name: "Long shots", note: "About 1 in 50 were." },
+  { min: 0, name: "Long shots", note: "About 1 in 65 were." },
 ];
+const MONTHS_BEFORE = 12; // Reviews stop searching months before they are published. Same as START in evaluation/evaluate.py.
+const monthsBefore = (day, n) => { const [y, m, d] = day.split("-").map(Number), t = y * 12 + m - 1 - n; return `${Math.floor(t / 12)}-${pad(t % 12 + 1)}-${pad(Math.min(d, 28))}`; };
 let review = null, found = null, marks = {}, run = 0;
 
 const store = {
@@ -31,7 +33,7 @@ async function loadReview(q) {
 
 function showReview() {
   const r = review, box = $("review"), now = today();
-  const from = el("input", { type: "date", id: "from", value: r.date || "2015-01-01", max: now });
+  const from = el("input", { type: "date", id: "from", value: r.date ? monthsBefore(r.date, MONTHS_BEFORE) : "2015-01-01", max: now });
   const go = el("button", { type: "button", className: "main", textContent: "Find newer trials" });
   go.onclick = () => search(from.value, now, go);
   const note = (...k) => el("p", { className: "note" }, ...k);
@@ -45,7 +47,7 @@ function showReview() {
     el("p", { className: "meta", textContent: [r.journal, r.date && "in PubMed since " + nice(r.date), plural(r.refs.length, "linked reference")].filter(Boolean).join(" · ") }),
     ...notes,
     el("div", { className: "from" }, el("div", {}, el("label", { htmlFor: "from", textContent: "Look for trials added since" }), from), go),
-    el("p", { className: "hint", textContent: "Reviews stop searching months before they are published. If you know this one’s search date, use that." }));
+    el("p", { className: "hint", textContent: "This starts a year before the review came out, because reviews stop searching months before they are published. If you know its search date, use that. Trials it already cites are left out." }));
   box.hidden = false;
 }
 

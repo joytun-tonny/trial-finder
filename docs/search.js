@@ -74,12 +74,12 @@ async function similar(seeds, from, to) {
   return new Map([...n].sort((a, b) => b[1] - a[1]));
 }
 
-async function byTitle(title, from, to) {
+async function byTitle(title, published, from, to) {
   const q = titleQuery(title);
   if (!q) return [];
   const term = `(${q}) AND ${TRIAL} NOT (systematic review[pt] OR meta-analysis[pt] OR review[pt] OR protocol[ti])`;
   // A query that finds almost nothing before the review came out is too narrow to trust.
-  if ((await esearch(term, 0, "1950-01-01", from)).count < 5) return [];
+  if ((await esearch(term, 0, "1950-01-01", published)).count < 5) return [];
   return (await esearch(term, MAX_TITLE, from, to)).ids;
 }
 
@@ -97,7 +97,7 @@ function rank(review, links, seeds, titleIds, records, from, to, model) {
 async function findTrials(review, from, to, model, step) {
   const seeds = [review.pmid, ...pickSeeds(review.refs)];
   step(`Looking for trials similar to ${seeds.length === 1 ? "the review" : `the review and ${seeds.length - 1} papers it cites`}. This can take up to a minute.`);
-  const [links, titleIds] = await Promise.all([similar(seeds, from, to), byTitle(review.title, from, to)]);
+  const [links, titleIds] = await Promise.all([similar(seeds, from, to), byTitle(review.title, review.date || from, from, to)]);
   const ids = [...new Set([...[...links.keys()].slice(0, MAX_LINKED), ...titleIds])];
   step(`Reading ${ids.length} possible trials.`);
   const records = ids.length ? await fetchRecords(ids) : {};

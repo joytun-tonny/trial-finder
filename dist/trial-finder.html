@@ -56,7 +56,7 @@ footer { color: var(--soft); font-size: .88rem; margin-top: 24px; }
 <main>
   <header>
     <h1>Trial Finder</h1>
-    <p class="lede">Give it a published systematic review. It lists randomized trials that came out later and may belong in it.</p>
+    <p class="lede">Give it a published systematic review. It lists recent randomized trials that the review may be missing.</p>
   </header>
 
   <form id="find">
@@ -74,10 +74,10 @@ footer { color: var(--soft); font-size: .88rem; margin-top: 24px; }
 
   <details class="about">
     <summary>How well does it work?</summary>
-    <p>It was tested on 261 past Cochrane updates that cited new trials, using only what was in PubMed before each update came out.</p>
+    <p>It was tested on 269 past Cochrane updates that cited new trials, using only trials that were in PubMed before each update came out.</p>
     <ul>
-      <li>It listed <strong>77%</strong> of the 2,998 trials those updates went on to cite.</li>
-      <li><strong>39%</strong> were in its top 20, and 57% in its top 50.</li>
+      <li>It listed <strong>77%</strong> of the 3,786 new trials those updates went on to cite.</li>
+      <li><strong>36%</strong> were in its top 20, and 53% in its top 50.</li>
       <li>In 91% of updates, at least one was in the top 10.</li>
     </ul>
     <p>So it misses about one in four. Use it to check whether a review may need updating, not in place of a full search. “Cited” includes some trials the reviewers looked at and left out.</p>
@@ -87,7 +87,7 @@ footer { color: var(--soft); font-size: .88rem; margin-top: 24px; }
 </main>
 <script>
 // Written by build.py from evaluation/model.json
-const MODEL = {"features": ["log_links", "link_share", "in_title_search", "sim_title", "sim_abstract", "indexed_rct", "log_candidates"], "mean": [0.9774120580897435, 0.03948906450527863, 0.08463630987581312, 0.043518006628177466, 0.09404219724265608, 0.684896510940272, 5.044968053284456], "scale": [0.5296779799802566, 0.04883413489584157, 0.278339729335181, 0.04447774756222169, 0.04186642747339683, 0.4645570796383226, 0.6441842066398292], "coef": [1.0509199812789143, -0.22053374037386958, 0.2602485271510963, 0.20668479638437884, 0.3953997446431923, 0.28131161945007116, 0.5787610755097675], "intercept": -3.6636803956830137};
+const MODEL = {"features": ["log_links", "link_share", "in_title_search", "sim_title", "sim_abstract", "indexed_rct", "log_candidates"], "mean": [0.9923371450609835, 0.04037953774493693, 0.07657195233730522, 0.04350661105322509, 0.09183509443557604, 0.6940788267644363, 5.1785525914138875], "scale": [0.5318246685036097, 0.049576406528036354, 0.2659110536486827, 0.04420186360331392, 0.03936598576099754, 0.46079649412915785, 0.5471573984998139], "coef": [1.1059557794105066, -0.2906272489348521, 0.24364353000131142, 0.18882105778532848, 0.34288172322322835, 0.2848222860083435, 0.4736453313965554], "intercept": -3.6461452708880646};
 </script>
 <script>
 // Ranking. Mirrors evaluation/core.py; tests/ checks that both give the same scores.
@@ -234,12 +234,12 @@ async function similar(seeds, from, to) {
   return new Map([...n].sort((a, b) => b[1] - a[1]));
 }
 
-async function byTitle(title, from, to) {
+async function byTitle(title, published, from, to) {
   const q = titleQuery(title);
   if (!q) return [];
   const term = `(${q}) AND ${TRIAL} NOT (systematic review[pt] OR meta-analysis[pt] OR review[pt] OR protocol[ti])`;
   // A query that finds almost nothing before the review came out is too narrow to trust.
-  if ((await esearch(term, 0, "1950-01-01", from)).count < 5) return [];
+  if ((await esearch(term, 0, "1950-01-01", published)).count < 5) return [];
   return (await esearch(term, MAX_TITLE, from, to)).ids;
 }
 
@@ -257,7 +257,7 @@ function rank(review, links, seeds, titleIds, records, from, to, model) {
 async function findTrials(review, from, to, model, step) {
   const seeds = [review.pmid, ...pickSeeds(review.refs)];
   step(`Looking for trials similar to ${seeds.length === 1 ? "the review" : `the review and ${seeds.length - 1} papers it cites`}. This can take up to a minute.`);
-  const [links, titleIds] = await Promise.all([similar(seeds, from, to), byTitle(review.title, from, to)]);
+  const [links, titleIds] = await Promise.all([similar(seeds, from, to), byTitle(review.title, review.date || from, from, to)]);
   const ids = [...new Set([...[...links.keys()].slice(0, MAX_LINKED), ...titleIds])];
   step(`Reading ${ids.length} possible trials.`);
   const records = ids.length ? await fetchRecords(ids) : {};
@@ -275,8 +275,10 @@ const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
 const BANDS = [
   { min: 0.3, name: "Strong matches", note: "In testing, about 4 in 10 of these were cited by the real update." },
   { min: 0.05, name: "Possible matches", note: "About 1 in 7 were." },
-  { min: 0, name: "Long shots", note: "About 1 in 50 were." },
+  { min: 0, name: "Long shots", note: "About 1 in 65 were." },
 ];
+const MONTHS_BEFORE = 12; // Reviews stop searching months before they are published. Same as START in evaluation/evaluate.py.
+const monthsBefore = (day, n) => { const [y, m, d] = day.split("-").map(Number), t = y * 12 + m - 1 - n; return `${Math.floor(t / 12)}-${pad(t % 12 + 1)}-${pad(Math.min(d, 28))}`; };
 let review = null, found = null, marks = {}, run = 0;
 
 const store = {
@@ -298,7 +300,7 @@ async function loadReview(q) {
 
 function showReview() {
   const r = review, box = $("review"), now = today();
-  const from = el("input", { type: "date", id: "from", value: r.date || "2015-01-01", max: now });
+  const from = el("input", { type: "date", id: "from", value: r.date ? monthsBefore(r.date, MONTHS_BEFORE) : "2015-01-01", max: now });
   const go = el("button", { type: "button", className: "main", textContent: "Find newer trials" });
   go.onclick = () => search(from.value, now, go);
   const note = (...k) => el("p", { className: "note" }, ...k);
@@ -312,7 +314,7 @@ function showReview() {
     el("p", { className: "meta", textContent: [r.journal, r.date && "in PubMed since " + nice(r.date), plural(r.refs.length, "linked reference")].filter(Boolean).join(" · ") }),
     ...notes,
     el("div", { className: "from" }, el("div", {}, el("label", { htmlFor: "from", textContent: "Look for trials added since" }), from), go),
-    el("p", { className: "hint", textContent: "Reviews stop searching months before they are published. If you know this one’s search date, use that." }));
+    el("p", { className: "hint", textContent: "This starts a year before the review came out, because reviews stop searching months before they are published. If you know its search date, use that. Trials it already cites are left out." }));
   box.hidden = false;
 }
 
