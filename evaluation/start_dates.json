@@ -1,0 +1,32 @@
+{
+ "0": {
+  "all_trials": 4019,
+  "found": 0.578,
+  "top_20": 0.296,
+  "median_list": 133.0
+ },
+ "6": {
+  "all_trials": 4019,
+  "found": 0.667,
+  "top_20": 0.328,
+  "median_list": 150.5
+ },
+ "12": {
+  "all_trials": 4019,
+  "found": 0.723,
+  "top_20": 0.336,
+  "median_list": 172.0
+ },
+ "18": {
+  "all_trials": 4019,
+  "found": 0.746,
+  "top_20": 0.335,
+  "median_list": 187.0
+ },
+ "24": {
+  "all_trials": 4019,
+  "found": 0.749,
+  "top_20": 0.329,
+  "median_list": 202.0
+ }
+}

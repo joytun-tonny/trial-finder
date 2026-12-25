@@ -1,5 +1,7 @@
 # Trial Finder
 
+[![Tests](https://github.com/joytun-tonny/trial-finder/actions/workflows/tests.yml/badge.svg)](https://github.com/joytun-tonny/trial-finder/actions/workflows/tests.yml)
+
 Give it a published systematic review. It lists newer randomized trials that may belong in it, best matches first.
 
 It is one static web page. There is no server, API key or language model, and it runs in the browser against PubMed's public API.
@@ -61,15 +63,43 @@ five start dates. The share is of all 4,019 trials added from 24 months before p
 Trial2rev, later renamed ES3, suggested trials for review updates using machine learning and crowd-sourcing
 (doi:10.1093/jamiaopen/ooy062). It has not been compared head to head with this tool.
 
+## Check the numbers yourself
+**In seconds, with no download.** `evaluation/candidates.csv.gz` holds every trial listed in the replay: its PubMed ID, its seven features
+and whether the update cited it.
+
+```bash
+pip install -r evaluation/requirements.txt
+python evaluation/evaluate.py --check
+```
+
+**From scratch.** This downloads about 77,000 PubMed records and takes 45 to 90 minutes. You can stop it and start it again.
+
+```bash
+python evaluation/download.py cache
+python evaluation/replay.py cache
+python evaluation/evaluate.py
+python build.py
+```
+
+A complete fresh download on 25 December 2026 gave every headline figure within 0.2 percentage points of the first run. PubMed changes over
+time, so later downloads may differ a little more.
+
+The 386 updates are listed in `evaluation/pairs.csv`. They are Cochrane updates published since 2013 where both abstracts reported a
+certainty rating for at least one matching outcome, and where PubMed has reference lists for both versions. They were chosen for an
+earlier study of rating changes, so they are not a random sample of reviews. 269 of them cited at least one new trial.
+
 ## Files
 | Path | What it is |
 |---|---|
 | `docs/` | The page: `core.js` ranks, `search.js` talks to PubMed, `app.js` is the interface |
 | `evaluation/core.py` | The same ranking in Python |
-| `evaluation/evaluate.py` | Trains the model and writes `results.json` and `model.json` |
-| `tests/` | Checks that Python and the page give the same scores |
+| `evaluation/download.py`, `replay.py`, `evaluate.py` | Get the data, replay past updates, train and measure |
+| `evaluation/results.json`, `start_dates.json` | The figures quoted above |
+| `tests/` | Checks that Python and the page agree |
 | `build.py` | Puts everything into one file in `dist/` |
 
-Run the tests with `node tests/test.js` (add `--live` for a real PubMed search); they need Playwright.
-`python evaluation/evaluate.py FOLDER` re-runs the evaluation (`pip install -r evaluation/requirements.txt`). It needs a folder of
-PubMed records whose download scripts are not in this repository yet, so for now the numbers cannot be reproduced from here alone.
+To run the page tests: `npm install`, `npx playwright install chromium`, then `npm test`. Add `-- --live` for a real PubMed search.
+The tests also run on GitHub after every push to `main`.
+
+## Licence
+MIT, see `LICENSE`. Bibliographic data comes from PubMed.

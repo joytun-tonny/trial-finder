@@ -14,8 +14,11 @@ const { chromium } = require("playwright"), fs = require("fs"), path = require("
     const d = Math.max(...r.scores.map((s, i) => Math.abs(s - F.scores[i])));
     assert(d < 1e-9, "scores differ by " + d); console.log("ok same scores as Python:", F.ids.length, "trials, largest gap", d);
   }
-  const q = await page.evaluate(() => [titleQuery("Electronic cigarettes for smoking cessation."), titleQuery("Pharmacotherapy for hypertension in adults 60 years or older."), pickSeeds([...Array(200).keys()]).length]);
-  assert.deepStrictEqual(q, ["(electronic cigarettes) AND (smoking cessation)", "(pharmacotherapy) AND (hypertension) AND (60 years older)", 60]); console.log("ok title query and seeds");
+  const F = JSON.parse(fs.readFileSync(path.join(__dirname, "fixture.json")));
+  assert.deepStrictEqual(await page.evaluate(F => F.titles.map(([t]) => titleQuery(t)), F), F.titles.map(x => x[1]));
+  assert.deepStrictEqual(await page.evaluate(F => F.seed_picks.map(([n]) => pickSeeds([...Array(n).keys()])), F), F.seed_picks.map(x => x[1]));
+  assert.strictEqual(await page.evaluate(() => monthsBefore("2020-01-31", 12)), "2019-01-28");
+  console.log("ok same title queries and cited-paper picks as Python");
   if (process.argv.includes("--live")) {
     const S = process.env.SHOTS, t0 = Date.now();
     await page.click('[data-q="33052602"]'); await page.waitForSelector("#review:not([hidden])", { timeout: 60000 });

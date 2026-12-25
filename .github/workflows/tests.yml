@@ -1,0 +1,25 @@
+name: Tests
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - run: pip install -r evaluation/requirements.txt
+      - name: Saved results match the data
+        run: python evaluation/evaluate.py --check
+      - name: Built page is up to date
+        run: python build.py && git diff --exit-code
+      - run: npm install --no-package-lock && npx playwright install --with-deps chromium
+      - name: Page works and scores like Python
+        run: python tests/make_fixture.py && npm test
