@@ -4,7 +4,7 @@ Give it a published systematic review. It lists newer randomized trials that may
 
 It is one static web page. There is no server, API key or language model, and it runs in the browser against PubMed's public API.
 
-**To try it:** open `dist/trial-finder.html` in a browser and click an example.
+**Try it:** https://joytun-tonny.github.io/trial-finder/ (or download `dist/trial-finder.html` and open it in a browser).
 
 ## Does it work?
 Tested by replaying past Cochrane updates: given only the old version and what was in PubMed before the update, does it list
@@ -36,6 +36,9 @@ Most of the gain comes from starting with the papers a review cites. The trained
 
 ## Where it fails
 - **It misses about one trial in four.** It cannot replace a full search.
+- **The gap before publication is not in the test.** Reviews stop searching months before they come out. The 77% counts only trials
+  added to PubMed from the old version's publication date on. The updates also newly cited 787 trials from the 12 months before that,
+  which the page finds only if you set an earlier start date.
 - It covers PubMed only: no Embase, CENTRAL, trial registries or unpublished work.
 - It can drift to a neighbouring topic. For "Exercise for depression" (2013), the top suggestion is a trial of talking therapy.
 - Reviews with few linked references in PubMed work less well; the page warns about this.
