@@ -6,7 +6,13 @@ import xml.etree.ElementTree as ET
 from collections import Counter
 
 FEATURES = ["log_links", "link_share", "in_title_search", "sim_title", "sim_abstract", "indexed_rct", "log_candidates"]
-MAX_LINKED, MAX_TITLE = 300, 50
+MAX_SEEDS, MAX_LINKED, MAX_TITLE = 60, 300, 50
+TRIAL = ("(randomized controlled trial[pt] OR controlled clinical trial[pt] OR randomized[tiab] OR randomised[tiab] "
+         "OR placebo[tiab])")
+DROP = set("a an the of for in on to and or with without versus vs from by at as after before during among people person persons "
+           "patients patient adults adult children child treatment treating treatments therapy therapies intervention interventions "
+           "management managing preventing prevention prevent improving reducing use using effect effects effectiveness other "
+           "different types type their who are is being having compared based any all non".split())
 STOP = set("the and for with was were are from that this than not but had has have been between among after before during "
            "into who which their its our can may all any both each more most other such study studies trial trials patients "
            "participants results methods background conclusion conclusions objective objectives group groups".split())
@@ -32,9 +38,22 @@ def parse(xml):
         secondary = bool(types & {"Review", "Systematic Review", "Meta-Analysis", "Practice Guideline"}) or bool(
             re.search(r"\bprotocol\b|systematic review|meta-analy", title, re.I))
         out[a.findtext(".//PMID")] = dict(title=title, abstract=abstract, date=date, indexed=indexed,
+                                          refs=list(dict.fromkeys(x.text for x in a.findall("./PubmedData/ReferenceList//ArticleId")
+                                                                  if x.get("IdType") == "pubmed" and (x.text or "").isdigit())),
                                           trial=(indexed or worded) and not secondary,
                                           retracted="Retracted Publication" in types)
     return out
+
+
+def title_query(title):
+    t = re.sub(r"\([^)]*\)", " ", re.sub(r"[^\w\s\-:()/,]", " ", title.rstrip(".").lower(), flags=re.A))
+    parts = [[w for w in re.findall(r"[a-z0-9][a-z0-9-]+", p) if w not in DROP] for p in re.split(
+        r"\b(?:for|versus|vs|in|on|after|during|to|with|among|following|from|undergoing|by)\b|:", t)]
+    return " AND ".join("(" + " ".join(p) + ")" for p in [p for p in parts if p][:3])
+
+
+def pick_seeds(refs):
+    return refs if len(refs) <= MAX_SEEDS else [refs[i * len(refs) // MAX_SEEDS] for i in range(MAX_SEEDS)]
 
 
 def tokens(s):
