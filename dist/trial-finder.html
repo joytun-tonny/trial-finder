@@ -1,0 +1,396 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trial Finder: newer trials for a published review</title>
+<meta name="description" content="Give it a published systematic review. It lists newer randomized trials that may belong in it.">
+<style>
+:root { color-scheme: light dark; --bg:#f6f7f4; --card:#fff; --ink:#1b2420; --soft:#56625c; --line:#d5dbd5; --accent:#0b6b57; --on:#fff; --warn-bg:#fbeed3; --warn:#6d4700; --bad:#a3261d; }
+@media (prefers-color-scheme: dark) { :root { --bg:#121715; --card:#1a211e; --ink:#e7ece8; --soft:#a2afa8; --line:#323d38; --accent:#6fd0b6; --on:#08251d; --warn-bg:#392c10; --warn:#f3d391; --bad:#ff9d92; } }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+main { max-width: 820px; margin: 0 auto; padding: 48px 20px 64px; }
+h1 { font-size: 2.1rem; line-height: 1.1; margin: 0 0 8px; letter-spacing: -.02em; }
+h2 { font-size: 1.2rem; line-height: 1.35; margin: 0 0 6px; }
+.lede { font-size: 1.1rem; color: var(--soft); margin: 0 0 28px; max-width: 58ch; }
+label { font-weight: 600; display: block; margin-bottom: 6px; }
+.bar { display: flex; gap: 8px; flex-wrap: wrap; }
+input { font: inherit; color: inherit; background: var(--card); border: 1px solid var(--soft); border-radius: 8px; padding: 10px 12px; min-height: 44px; }
+.bar input { flex: 1 1 260px; min-width: 0; }
+button { font: inherit; cursor: pointer; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--ink); padding: 6px 14px; min-height: 40px; }
+button:hover { border-color: var(--accent); }
+button.main, #go { background: var(--accent); color: var(--on); border-color: var(--accent); font-weight: 600; min-height: 44px; }
+button:disabled { opacity: .55; cursor: default; }
+button.link { all: unset; cursor: pointer; color: var(--accent); text-decoration: underline; }
+:focus-visible, button.link:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+a { color: var(--accent); }
+.hint, .meta { color: var(--soft); font-size: .92rem; }
+.hint { margin: 8px 0 0; } .meta { margin: 0; }
+#review { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 20px; margin-top: 24px; }
+#from { display: block; height: 44px; }
+.from { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; margin-top: 16px; }
+.note { background: var(--warn-bg); color: var(--warn); border-radius: 8px; padding: 10px 12px; margin: 12px 0 0; font-size: .95rem; }
+.note a, .note button.link { color: inherit; }
+#status { min-height: 1.5em; margin: 20px 0 0; }
+#status.error { color: var(--bad); }
+.head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; align-items: center; margin-bottom: 4px; }
+.band { margin: 28px 0 0; font-size: 1.05rem; }
+.band + .meta { margin-bottom: 4px; }
+ol { list-style: none; margin: 0; padding: 0; }
+li.trial { border-top: 1px solid var(--line); padding: 16px 0; }
+li.trial h3 { font-size: 1rem; line-height: 1.4; margin: 0 0 4px; font-weight: 600; overflow-wrap: anywhere; }
+li.trial.skip h3, li.trial.skip .meta { opacity: .55; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; align-items: center; }
+.row button { min-height: 36px; padding: 4px 12px; font-size: .92rem; }
+.row button[aria-pressed="true"] { background: var(--accent); color: var(--on); border-color: var(--accent); }
+.ret { color: var(--bad); font-weight: 700; }
+.abs { margin: 10px 0 0; font-size: .95rem; max-width: 72ch; }
+.about { margin-top: 48px; border-top: 1px solid var(--line); padding-top: 16px; }
+summary { cursor: pointer; font-weight: 600; }
+footer { color: var(--soft); font-size: .88rem; margin-top: 24px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Trial Finder</h1>
+    <p class="lede">Give it a published systematic review. It lists randomized trials that came out later and may belong in it.</p>
+  </header>
+
+  <form id="find">
+    <label for="q">Review</label>
+    <div class="bar">
+      <input id="q" name="q" type="text" autocomplete="off" placeholder="PubMed ID, DOI, link or title" required>
+      <button type="submit" id="go">Find review</button>
+    </div>
+    <p class="hint">Try <button type="button" class="link" data-q="33052602">e-cigarettes for quitting smoking (2020)</button> or <button type="button" class="link" data-q="30671926">replacing vein catheters (2019)</button>.</p>
+  </form>
+
+  <section id="review" hidden aria-label="Review found"></section>
+  <p id="status" role="status" aria-live="polite"></p>
+  <section id="results" hidden aria-label="Trials found"></section>
+
+  <details class="about">
+    <summary>How well does it work?</summary>
+    <p>It was tested on 261 past Cochrane updates that cited new trials, using only what was in PubMed before each update came out.</p>
+    <ul>
+      <li>It listed <strong>77%</strong> of the 2,998 trials those updates went on to cite.</li>
+      <li><strong>39%</strong> were in its top 20, and 57% in its top 50.</li>
+      <li>In 91% of updates, at least one was in the top 10.</li>
+    </ul>
+    <p>So it misses about one in four. Use it to check whether a review may need updating, not in place of a full search. “Cited” includes some trials the reviewers looked at and left out.</p>
+    <p>It starts from papers the review cites, asks PubMed for similar newer ones, keeps those that look like randomized trials, and ranks them. No language model is used. Your searches go only to PubMed, and your marks stay in this browser.</p>
+  </details>
+  <footer>A research tool. It does not judge trial quality and is not medical advice. Data from PubMed, US National Library of Medicine, which does not endorse this tool.</footer>
+</main>
+<script>
+// Written by build.py from evaluation/model.json
+const MODEL = {"features": ["log_links", "link_share", "in_title_search", "sim_title", "sim_abstract", "indexed_rct", "log_candidates"], "mean": [0.9774120580897435, 0.03948906450527863, 0.08463630987581312, 0.043518006628177466, 0.09404219724265608, 0.684896510940272, 5.044968053284456], "scale": [0.5296779799802566, 0.04883413489584157, 0.278339729335181, 0.04447774756222169, 0.04186642747339683, 0.4645570796383226, 0.6441842066398292], "coef": [1.0509199812789143, -0.22053374037386958, 0.2602485271510963, 0.20668479638437884, 0.3953997446431923, 0.28131161945007116, 0.5787610755097675], "intercept": -3.6636803956830137};
+</script>
+<script>
+// Ranking. Mirrors evaluation/core.py; tests/ checks that both give the same scores.
+const STOP = new Set(("the and for with was were are from that this than not but had has have been between among after before during " +
+  "into who which their its our can may all any both each more most other such study studies trial trials patients " +
+  "participants results methods background conclusion conclusions objective objectives group groups").split(" "));
+
+const nodeText = n => (n ? n.textContent : "");
+const pad = n => String(n).padStart(2, "0");
+
+function parseArticles(xml) {
+  const doc = new DOMParser().parseFromString(xml, "text/xml"), out = {};
+  for (const a of doc.querySelectorAll("PubmedArticle")) {
+    const title = nodeText(a.querySelector("ArticleTitle"));
+    const abstract = [...a.querySelectorAll("Article > Abstract > AbstractText")].map(nodeText).join(" ");
+    const types = new Set([...a.querySelectorAll("PublicationType")].map(nodeText));
+    const e = a.querySelector('PubmedData > History > PubMedPubDate[PubStatus="entrez"]');
+    const part = k => Number(nodeText(e.querySelector(k)));
+    const date = e ? `${part("Year")}-${pad(part("Month"))}-${pad(part("Day"))}` : "";
+    const indexed = types.has("Randomized Controlled Trial") || types.has("Controlled Clinical Trial");
+    const worded = /\brandomi[sz]ed\b|\bplacebo\b/i.test(title + " " + abstract);
+    const secondary = ["Review", "Systematic Review", "Meta-Analysis", "Practice Guideline"].some(t => types.has(t)) ||
+      /\bprotocol\b|systematic review|meta-analy/i.test(title);
+    const pmid = nodeText(a.querySelector("MedlineCitation > PMID"));
+    out[pmid] = {
+      pmid, title, abstract, date, indexed, trial: (indexed || worded) && !secondary, isReview: secondary,
+      retracted: types.has("Retracted Publication"),
+      journal: nodeText(a.querySelector("Journal > ISOAbbreviation")) || nodeText(a.querySelector("Journal > Title")),
+      refs: [...new Set([...a.querySelectorAll('PubmedData > ReferenceList ArticleId[IdType="pubmed"]')].map(nodeText).filter(x => /^\d+$/.test(x)))],
+      newer: nodeText(a.querySelector('CommentsCorrections[RefType="UpdateIn"] > PMID')),
+    };
+  }
+  return out;
+}
+
+const tokens = s => (s.toLowerCase().match(/[a-z][a-z0-9-]{2,}/g) || []).filter(t => !STOP.has(t));
+
+function vector(s, idf) {
+  const n = new Map(), v = new Map();
+  for (const t of tokens(s)) n.set(t, (n.get(t) || 0) + 1);
+  let sq = 0;
+  for (const [t, c] of n) { const x = (1 + Math.log(c)) * (idf.get(t) || 0); v.set(t, x); sq += x * x; }
+  const norm = Math.sqrt(sq) || 1;
+  for (const [t, x] of v) v.set(t, x / norm);
+  return v;
+}
+
+function cosine(a, b) {
+  if (b.size < a.size) [a, b] = [b, a];
+  let s = 0;
+  for (const [t, x] of a) s += x * (b.get(t) || 0);
+  return s;
+}
+
+function features(review, ids, records, links, seeds, titleHits) {
+  const docs = ids.map(i => records[i].title + " " + records[i].abstract), df = new Map(), idf = new Map();
+  for (const d of docs) for (const t of new Set(tokens(d))) df.set(t, (df.get(t) || 0) + 1);
+  for (const [t, n] of df) idf.set(t, Math.log((docs.length + 1) / (n + 1)) + 1);
+  const vt = vector(review.title, idf), va = vector(review.title + " " + review.abstract, idf);
+  return ids.map((i, k) => {
+    const v = vector(docs[k], idf), n = links.get(i) || 0;
+    return [Math.log1p(n), n / seeds, titleHits.has(i) ? 1 : 0, cosine(v, vt), cosine(v, va), records[i].indexed ? 1 : 0, Math.log1p(ids.length)];
+  });
+}
+
+function score(row, m) {
+  return 1 / (1 + Math.exp(-(m.intercept + row.reduce((s, x, i) => s + m.coef[i] * (x - m.mean[i]) / m.scale[i], 0))));
+}
+</script>
+<script>
+// Finds candidate trials through PubMed's public API, straight from the browser.
+const API = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/";
+const MAX_SEEDS = 60, MAX_LINKED = 300, MAX_TITLE = 50;
+const TRIAL = "(randomized controlled trial[pt] OR controlled clinical trial[pt] OR randomized[tiab] OR randomised[tiab] OR placebo[tiab])";
+let queue = Promise.resolve();
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+async function pubmed(path, params) {
+  // PubMed allows three requests a second without a key, so requests start at least 0.36 s apart.
+  const turn = queue; let release;
+  queue = new Promise(r => (release = r));
+  await turn; setTimeout(release, 360);
+  const body = new URLSearchParams([...params, ["tool", "trial-finder"]]);
+  for (let tries = 0; tries < 4; tries++) {
+    try {
+      const r = await fetch(API + path, { method: "POST", body });
+      if (r.ok) return await r.text();
+    } catch (e) { /* network hiccup: try again */ }
+    await sleep(1500 * (tries + 1));
+  }
+  throw new Error("PubMed did not answer. Check your connection and try again in a minute.");
+}
+
+async function esearch(term, max, from, to) {
+  const p = [["db", "pubmed"], ["retmode", "json"], ["sort", "relevance"], ["retmax", max], ["term", term]];
+  if (from) p.push(["datetype", "edat"], ["mindate", from.replaceAll("-", "/")], ["maxdate", to.replaceAll("-", "/")]);
+  const r = JSON.parse(await pubmed("esearch.fcgi", p)).esearchresult || {};
+  return { count: Number(r.count || 0), ids: r.idlist || [] };
+}
+
+async function fetchRecords(ids) {
+  const chunks = [];
+  for (let i = 0; i < ids.length; i += 200) chunks.push(ids.slice(i, i + 200));
+  const parts = await Promise.all(chunks.map(c => pubmed("efetch.fcgi", [["db", "pubmed"], ["retmode", "xml"], ["id", c.join(",")]])));
+  return Object.assign({}, ...parts.map(parseArticles));
+}
+
+async function findReview(input) {
+  const s = input.trim(), link = s.match(/pubmed\.ncbi\.nlm\.nih\.gov\/(\d+)/), doi = s.match(/10\.\d{4,9}\/[^\s?#]+/);
+  let id = /^\d{1,9}$/.test(s) ? s : link ? link[1] : null;
+  if (!id) {
+    const r = await esearch(doi ? `"${doi[0].replace(/\/full$/, "")}"[doi]` : `(${s}) AND (systematic review[pt] OR meta-analysis[pt] OR "Cochrane Database Syst Rev"[journal])`, 1);
+    id = r.ids[0];
+  }
+  const rec = id && (await fetchRecords([id]))[id];
+  if (!rec) throw new Error("PubMed has no match for that. Try the review's PubMed ID, its DOI, or its exact title.");
+  return rec;
+}
+
+const DROP = new Set(("a an the of for in on to and or with without versus vs from by at as after before during among people person persons patients patient adults adult children child treatment treating treatments therapy therapies intervention interventions management managing preventing prevention prevent improving reducing use using effect effects effectiveness other different types type their who are is being having compared based any all non").split(" "));
+
+function titleQuery(title) {
+  const t = title.replace(/\.+$/, "").toLowerCase().replace(/[^\w\s\-:()/,]/g, " ").replace(/\([^)]*\)/g, " ");
+  return t.split(/\b(?:for|versus|vs|in|on|after|during|to|with|among|following|from|undergoing|by)\b|:/)
+    .map(p => (p.match(/[a-z0-9][a-z0-9-]+/g) || []).filter(w => !DROP.has(w))).filter(p => p.length)
+    .slice(0, 3).map(p => "(" + p.join(" ") + ")").join(" AND ");
+}
+
+function pickSeeds(refs) {
+  // An evenly spaced sample keeps repeat searches identical.
+  if (refs.length <= MAX_SEEDS) return refs;
+  return Array.from({ length: MAX_SEEDS }, (_, i) => refs[Math.floor(i * refs.length / MAX_SEEDS)]);
+}
+
+async function similar(seeds, from, to) {
+  const term = `(${TRIAL} NOT (systematic review[pt] OR meta-analysis[pt])) AND ("${from.replaceAll("-", "/")}"[edat] : "${to.replaceAll("-", "/")}"[edat])`;
+  const xml = await pubmed("elink.fcgi", [["dbfrom", "pubmed"], ["db", "pubmed"], ["linkname", "pubmed_pubmed"], ["cmd", "neighbor"], ["term", term], ...seeds.map(i => ["id", i])]);
+  const n = new Map();
+  for (const set of new DOMParser().parseFromString(xml, "text/xml").querySelectorAll("LinkSet")) {
+    const src = nodeText(set.querySelector("IdList > Id"));
+    for (const i of new Set([...set.querySelectorAll("LinkSetDb > Link > Id")].map(nodeText))) if (i !== src) n.set(i, (n.get(i) || 0) + 1);
+  }
+  return new Map([...n].sort((a, b) => b[1] - a[1]));
+}
+
+async function byTitle(title, from, to) {
+  const q = titleQuery(title);
+  if (!q) return [];
+  const term = `(${q}) AND ${TRIAL} NOT (systematic review[pt] OR meta-analysis[pt] OR review[pt] OR protocol[ti])`;
+  // A query that finds almost nothing before the review came out is too narrow to trust.
+  if ((await esearch(term, 0, "1950-01-01", from)).count < 5) return [];
+  return (await esearch(term, MAX_TITLE, from, to)).ids;
+}
+
+function rank(review, links, seeds, titleIds, records, from, to, model) {
+  const cited = new Set(review.refs), hits = new Set(titleIds);
+  const ids = [...new Set([...[...links.keys()].slice(0, MAX_LINKED), ...titleIds])].filter(i => {
+    const r = records[i];
+    return r && r.trial && r.date >= from && r.date <= to && !cited.has(i) && i !== review.pmid;
+  });
+  if (!ids.length) return [];
+  const rows = features(review, ids, records, links, seeds, hits);
+  return ids.map((i, k) => ({ ...records[i], links: links.get(i) || 0, inTitle: hits.has(i), score: score(rows[k], model) })).sort((a, b) => b.score - a.score);
+}
+
+async function findTrials(review, from, to, model, step) {
+  const seeds = [review.pmid, ...pickSeeds(review.refs)];
+  step(`Looking for trials similar to ${seeds.length === 1 ? "the review" : `the review and ${seeds.length - 1} papers it cites`}. This can take up to a minute.`);
+  const [links, titleIds] = await Promise.all([similar(seeds, from, to), byTitle(review.title, from, to)]);
+  const ids = [...new Set([...[...links.keys()].slice(0, MAX_LINKED), ...titleIds])];
+  step(`Reading ${ids.length} possible trials.`);
+  const records = ids.length ? await fetchRecords(ids) : {};
+  return { trials: rank(review, links, seeds.length, titleIds, records, from, to, model), seeds: seeds.length - 1, overflow: links.size > MAX_LINKED };
+}
+</script>
+<script>
+const $ = id => document.getElementById(id);
+const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids.filter(k => k != null)); return n; };
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+const link = pmid => `https://pubmed.ncbi.nlm.nih.gov/${pmid}/`;
+const nice = d => new Date(d + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
+// Shares are how often trials in each band were cited by the real update in the test on past reviews.
+const BANDS = [
+  { min: 0.3, name: "Strong matches", note: "In testing, about 4 in 10 of these were cited by the real update." },
+  { min: 0.05, name: "Possible matches", note: "About 1 in 7 were." },
+  { min: 0, name: "Long shots", note: "About 1 in 50 were." },
+];
+let review = null, found = null, marks = {}, run = 0;
+
+const store = {
+  get: k => { try { return JSON.parse(localStorage.getItem(k)) || {}; } catch { return {}; } },
+  set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private window: marks last until the page closes */ } },
+};
+const say = (t, bad = false) => { $("status").textContent = t; $("status").className = bad ? "error" : ""; };
+
+async function loadReview(q) {
+  const me = ++run;
+  $("review").hidden = $("results").hidden = true; $("go").disabled = true; say("Finding the review.");
+  try {
+    const r = await findReview(q);
+    if (me !== run) return;
+    review = r; found = null; marks = store.get("trial-finder:" + r.pmid); say(""); showReview();
+  } catch (e) { if (me === run) say(e.message, true); }
+  finally { if (me === run) $("go").disabled = false; }
+}
+
+function showReview() {
+  const r = review, box = $("review"), now = today();
+  const from = el("input", { type: "date", id: "from", value: r.date || "2015-01-01", max: now });
+  const go = el("button", { type: "button", className: "main", textContent: "Find newer trials" });
+  go.onclick = () => search(from.value, now, go);
+  const note = (...k) => el("p", { className: "note" }, ...k);
+  const notes = [];
+  if (r.newer) { const b = el("button", { type: "button", className: "link", textContent: "Use the newer version" }); b.onclick = () => { $("q").value = r.newer; loadReview(r.newer); }; notes.push(note("This review has already been updated. ", b, " to see what came after it.")); }
+  if (r.retracted) notes.push(note("This review has been retracted."));
+  if (!r.isReview && !/Cochrane Database/i.test(r.journal)) notes.push(note("PubMed does not list this as a review. Results may be poor."));
+  if (r.refs.length < 5) notes.push(note(`PubMed lists ${r.refs.length ? "only " + plural(r.refs.length, "reference") : "no references"} for this review, so expect to miss more trials than usual.`));
+  box.replaceChildren(
+    el("h2", {}, el("a", { href: link(r.pmid), target: "_blank", rel: "noopener", textContent: r.title })),
+    el("p", { className: "meta", textContent: [r.journal, r.date && "in PubMed since " + nice(r.date), plural(r.refs.length, "linked reference")].filter(Boolean).join(" · ") }),
+    ...notes,
+    el("div", { className: "from" }, el("div", {}, el("label", { htmlFor: "from", textContent: "Look for trials added since" }), from), go),
+    el("p", { className: "hint", textContent: "Reviews stop searching months before they are published. If you know this one’s search date, use that." }));
+  box.hidden = false;
+}
+
+async function search(from, to, btn) {
+  if (!from || from > to) return say("Choose a start date that is not in the future.", true);
+  const me = ++run; btn.disabled = true; $("results").hidden = true;
+  try {
+    const f = await findTrials(review, from, to, MODEL, t => me === run && say(t));
+    if (me !== run) return;
+    found = { ...f, from, to }; say(""); showResults();
+  } catch (e) { if (me === run) say(e.message, true); }
+  finally { btn.disabled = false; }
+}
+
+function reason(t) {
+  const why = [];
+  if (t.links) why.push(`similar to ${plural(t.links, "paper")} behind this review`);
+  if (t.inTitle) why.push("matches the review’s title");
+  const s = why.join(" and ");
+  return s ? s[0].toUpperCase() + s.slice(1) : "";
+}
+
+function trialItem(t) {
+  const li = el("li", { className: "trial" }), abs = el("p", { className: "abs", hidden: true, textContent: t.abstract || "PubMed has no abstract for this trial." });
+  const more = el("button", { type: "button", textContent: "Abstract", ariaExpanded: "false" });
+  more.onclick = () => { abs.hidden = !abs.hidden; more.ariaExpanded = String(!abs.hidden); };
+  const btns = ["Keep", "Skip"].map(m => {
+    const b = el("button", { type: "button", textContent: m });
+    b.onclick = () => { marks[t.pmid] = marks[t.pmid] === m ? undefined : m; store.set("trial-finder:" + review.pmid, marks); paint(); count(); };
+    return b;
+  });
+  const paint = () => { btns.forEach(b => (b.ariaPressed = String(marks[t.pmid] === b.textContent))); li.classList.toggle("skip", marks[t.pmid] === "Skip"); };
+  li.append(
+    el("h3", {}, el("a", { href: link(t.pmid), target: "_blank", rel: "noopener", textContent: t.title || "Untitled record" })),
+    el("p", { className: "meta" }, t.retracted ? el("span", { className: "ret", textContent: "Retracted. " }) : null, [t.journal, nice(t.date), reason(t)].filter(Boolean).join(" · ")),
+    el("div", { className: "row" }, ...btns, more), abs);
+  paint();
+  return li;
+}
+
+const count = () => { const n = found.trials.filter(t => marks[t.pmid] === "Keep").length; const c = $("kept"); if (c) c.textContent = n ? `${n} kept` : ""; };
+
+function showResults() {
+  const box = $("results"), T = found.trials;
+  if (!T.length) {
+    box.replaceChildren(el("h2", { textContent: "No newer trials found" }), el("p", { className: "meta", textContent: "That does not prove there are none. Try an earlier start date, or run a full search." }));
+    box.hidden = false; return;
+  }
+  const save = el("button", { type: "button", textContent: "Download list (CSV)" }); save.onclick = download;
+  const parts = [el("div", { className: "head" }, el("h2", { textContent: `${plural(T.length, "possible trial")} since ${nice(found.from)}` }), el("div", { className: "row" }, el("span", { id: "kept", className: "meta" }), save))];
+  if (found.overflow) parts.push(el("p", { className: "meta", textContent: "There were more similar papers than the 300 this tool reads. A later start date will cover the recent ones better." }));
+  BANDS.forEach((b, i) => {
+    const X = T.filter(t => t.score >= b.min && (i === 0 || t.score < BANDS[i - 1].min));
+    if (!X.length) return;
+    const ol = el("ol", {}, ...X.map(trialItem)), title = el("h2", { className: "band", textContent: `${b.name} (${X.length})` }), note = el("p", { className: "meta", textContent: b.note });
+    parts.push(title, note);
+    if (i === 2 && X.length < T.length) {
+      ol.hidden = true;
+      const show = el("button", { type: "button", textContent: `Show ${plural(X.length, "long shot")}` });
+      show.onclick = () => { ol.hidden = false; show.remove(); };
+      parts.push(show);
+    }
+    parts.push(ol);
+  });
+  box.replaceChildren(...parts); box.hidden = false; count();
+}
+
+function download() {
+  // A leading ' stops spreadsheets from running a title as a formula.
+  const cell = v => { let s = String(v ?? ""); if (/^[=+\-@\t]/.test(s)) s = "'" + s; return `"${s.replaceAll('"', '""')}"`; };
+  const rows = [["rank", "pubmed_id", "title", "journal", "added_to_pubmed", "match", "similar_to_papers", "retracted", "your_mark", "link"],
+    ...found.trials.map((t, i) => [i + 1, t.pmid, t.title, t.journal, t.date, BANDS.find(b => t.score >= b.min).name, t.links, t.retracted ? "yes" : "", marks[t.pmid] || "", link(t.pmid)])];
+  const a = el("a", { href: URL.createObjectURL(new Blob(["\ufeff" + rows.map(r => r.map(cell).join(",")).join("\r\n")], { type: "text/csv" })), download: `newer-trials-${review.pmid}.csv` });
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+$("find").onsubmit = e => { e.preventDefault(); if ($("q").value.trim()) loadReview($("q").value); };
+document.querySelectorAll("[data-q]").forEach(b => (b.onclick = () => { $("q").value = b.dataset.q; loadReview(b.dataset.q); }));
+</script>
+</body>
+</html>

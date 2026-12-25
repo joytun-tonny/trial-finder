@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trial Finder: newer trials for a published review</title>
+<meta name="description" content="Give it a published systematic review. It lists newer randomized trials that may belong in it.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <header>
+    <h1>Trial Finder</h1>
+    <p class="lede">Give it a published systematic review. It lists randomized trials that came out later and may belong in it.</p>
+  </header>
+
+  <form id="find">
+    <label for="q">Review</label>
+    <div class="bar">
+      <input id="q" name="q" type="text" autocomplete="off" placeholder="PubMed ID, DOI, link or title" required>
+      <button type="submit" id="go">Find review</button>
+    </div>
+    <p class="hint">Try <button type="button" class="link" data-q="33052602">e-cigarettes for quitting smoking (2020)</button> or <button type="button" class="link" data-q="30671926">replacing vein catheters (2019)</button>.</p>
+  </form>
+
+  <section id="review" hidden aria-label="Review found"></section>
+  <p id="status" role="status" aria-live="polite"></p>
+  <section id="results" hidden aria-label="Trials found"></section>
+
+  <details class="about">
+    <summary>How well does it work?</summary>
+    <p>It was tested on 261 past Cochrane updates that cited new trials, using only what was in PubMed before each update came out.</p>
+    <ul>
+      <li>It listed <strong>77%</strong> of the 2,998 trials those updates went on to cite.</li>
+      <li><strong>39%</strong> were in its top 20, and 57% in its top 50.</li>
+      <li>In 91% of updates, at least one was in the top 10.</li>
+    </ul>
+    <p>So it misses about one in four. Use it to check whether a review may need updating, not in place of a full search. “Cited” includes some trials the reviewers looked at and left out.</p>
+    <p>It starts from papers the review cites, asks PubMed for similar newer ones, keeps those that look like randomized trials, and ranks them. No language model is used. Your searches go only to PubMed, and your marks stay in this browser.</p>
+  </details>
+  <footer>A research tool. It does not judge trial quality and is not medical advice. Data from PubMed, US National Library of Medicine, which does not endorse this tool.</footer>
+</main>
+<script src="model.js"></script>
+<script src="core.js"></script>
+<script src="search.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
