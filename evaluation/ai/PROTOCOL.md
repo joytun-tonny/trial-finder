@@ -26,3 +26,22 @@ most cited trials in the top 20 is chosen. Only that one is run on the test set,
 
 **Also reported, whatever happens:** top 10 and top 50, the gain in updates from 2024 on (published after these models were trained), the
 result of using the model's score alone, and speed.
+
+---
+
+# Result (26 December 2026): did not pass
+
+MedCPT shown the review's title was the best of the eight combinations on the tuning set (`tuning_result.txt`) and was run once on the test
+set (`stage1_result.json`): 208 updates with 3,148 added trials.
+
+| Added trials in the | Now | With MedCPT | MedCPT's score alone |
+|---|---|---|---|
+| top 10 | 22.6% | 25.1% | 20.4% |
+| **top 20** | **34.5%** | **36.8%** | 32.8% |
+| top 50 | 51.9% | 56.2% | 53.9% |
+
+The gain in the top 20 is 2.3 points (95% interval 0.9 to 3.6). It is unlikely to be chance, but it is below the 3 points set in advance, so
+the page does not use the model. On updates from 2024 on, the gain was 2.5 points (1.0 to 4.3), so it does not seem to come from the model
+having seen the updates in training. On four processor cores the compressed model (110 MB) scored about 6 trials a second.
+
+No changes were made to the rules after they were written.
