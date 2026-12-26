@@ -1,0 +1,11 @@
+top 10/20/50                                        [0.396, 0.507, 0.663]   288 added trials
+Xenova_ms-marco-MiniLM-L-12-v2_question             [0.396, 0.517, 0.66] gain in top 20 [0.0, 0.026]   score alone [0.229, 0.354, 0.566]
+Xenova_ms-marco-MiniLM-L-12-v2_title                [0.389, 0.528, 0.708] gain in top 20 [-0.0, 0.042]   score alone [0.295, 0.451, 0.646]
+Xenova_ms-marco-MiniLM-L-6-v2_question              [0.399, 0.514, 0.674] gain in top 20 [-0.006, 0.021]   score alone [0.25, 0.392, 0.622]
+Xenova_ms-marco-MiniLM-L-6-v2_title                 [0.399, 0.521, 0.701] gain in top 20 [-0.012, 0.039]   score alone [0.295, 0.42, 0.642]
+medcpt_question                                     [0.403, 0.531, 0.712] gain in top 20 [0.009, 0.043]   score alone [0.34, 0.493, 0.712]
+medcpt_title                                        [0.413, 0.535, 0.733] gain in top 20 [0.005, 0.051]   score alone [0.382, 0.524, 0.726]
+mixedbread-ai_mxbai-rerank-xsmall-v1_question       [0.396, 0.51, 0.667] gain in top 20 [0.0, 0.01]   score alone [0.264, 0.385, 0.611]
+mixedbread-ai_mxbai-rerank-xsmall-v1_title          [0.403, 0.521, 0.691] gain in top 20 [-0.004, 0.031]   score alone [0.319, 0.451, 0.677]
+
+Chosen for the test: medcpt_title (most added trials in the top 20)
